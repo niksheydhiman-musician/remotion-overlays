@@ -11,7 +11,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 | `LowerThirdOverlay` | 4s (120f) | Transparent | Glassmorphic lower-third with Lucide icon & staggered spring reveal |
 | `CalloutOverlay` | 3s (90f) | Transparent | Curved SVG callout arrow via `@remotion/paths` with pulse ring |
 | `KineticCaptionsOverlay` | 4s (120f) | Transparent | Word-by-word animated captions inside Shorts/Reels safe margins |
-| `FullCompositeDemo` | 6s (180f) | Opaque | Multi-scene demo with `TransitionSeries`, spring slide, & motion blur |
+| `FullCompositeDemo` | 6s (180f) | Opaque | Demo adopting the default editorial system (`EditorialCanvas`, `EditorialCornerMarks`, `ChapterHeader`, `ChapterProgressBar`, gentle crossfades, & Hinglish cues) |
 
 ## Rendering via GitHub Actions
 
@@ -36,13 +36,16 @@ Even without `GDRIVE_RCLONE_CONFIG`, the workflow runs cleanly using `public/aud
 
 ## Reusable Components (`src/components/`)
 
+- `tokens.ts` — Shared `STYLE_TOKENS` and Google fonts (`Space Grotesk` / `Inter`) mirrored from `references/style-guide.md`.
+- `EditorialFrame.tsx` — Default `EditorialCanvas` (dark parallax grid), `EditorialCornerMarks`, `ChapterHeader` (numbered step pill + title), and persistent `ChapterProgressBar` inside `SafeArea`.
+- `subtitles.ts` — Hinglish-first `SubtitleCue` schema (`hinglishCues` default; optional legacy `devanagariCues` fallback) supporting `startSec`/`endSec` timestamps or `weight`-based pacing.
 - `safeZones.ts` / `SafeArea.tsx` — Mobile-safe margins clear of YouTube Shorts / Instagram Reels UI.
-- `motion.ts` — Spring presets (`snappy`, `smooth`, `bouncy`, `gentle`), easing curves, and `getEnterExit`.
-- `KineticCaptions.tsx` — Animated word-by-word captions with active keyword highlight.
+- `motion.ts` — Spring presets (`gentle` default, `smooth`, `snappy`, `bouncy`), easing curves, and `getEnterExit`.
+- `KineticCaptions.tsx` — Hinglish-first subtitle bar with clean Latin typography, constant padding, and clearance above `ChapterProgressBar`.
 - `LowerThird.tsx` — Clean glassmorphic lower-third with icon slot and accent bar.
-- `CalloutArrow.tsx` — Progressive SVG arrow (`@remotion/paths`) with pulse ring & label pill.
-- `Badge3D.tsx` — Transparent-background frame-deterministic 3D badge wrapper (`@remotion/three`).
-- `SceneTransition.tsx` — `TransitionSeries` + spring timing + optional `MotionBlurScene`.
+- `CalloutArrow.tsx` — Progressive SVG arrow (`@remotion/paths`) with flexible `labelPlacement` anchor.
+- `Badge3D.tsx` — Transparent-background frame-deterministic 3D badge wrapper (`@remotion/three`) with wrapper-only fade/scale exits.
+- `SceneTransition.tsx` — `TransitionSeries`, gentle `physicsFade()` crossfade defaults, `SoftScene`, and optional `MotionBlurScene`.
 
 ## Repo Hygiene
 

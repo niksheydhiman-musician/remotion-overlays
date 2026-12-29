@@ -3,16 +3,12 @@ export {
   DEFAULT_BEAT_WEIGHTS,
   DEFAULT_CLAUDE_AUDIO_FILE,
   DEFAULT_CLAUDE_DURATION_FRAMES,
+  DEFAULT_HINGLISH_CUES,
   DISPLAY_FONT,
-  DioramaBackdrop,
-  DioramaHeader,
   TOKENS,
-  resolveBeatCaptionWords,
   type BeatKey,
   type BeatTimingMap,
   type ClaudeScanningLaptopsProps,
-  type DioramaHeaderProps,
-  type TimedCaptionCue,
 } from './shared';
 
 export {

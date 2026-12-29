@@ -1,6 +1,6 @@
 # Motion-Graphic Style Guide (1080×1920 @ 30fps)
 
-Keep notes, visual inspiration, and brand tokens here instead of committing raw `.mp4` or `.mov` files to the repository.
+This file is the single source of truth for colors, typography, safe zones, motion defaults, subtitle formatting, and audio-driven durations across **every** composition in this repository.
 
 ## Canvas & Delivery Specs
 
@@ -10,13 +10,25 @@ Keep notes, visual inspiration, and brand tokens here instead of committing raw 
   ```text
   durationInFrames = Math.ceil(durationSec * fps) + 20
   ```
-- **Full composite (`mode: mp4`):** H.264 (`yuv420p`) `.mp4` for standalone animations or backgrounds
+- **Full composite (`mode: mp4`):** H.264 (`yuv420p`) `.mp4` for standalone animations or full explainer videos
 - **Transparent overlay (`mode: overlay`):** VP8 (`yuva420p`) `.webm` with alpha channel for layering over Android phone footage in CapCut, VN, DaVinci Resolve, or Premiere Rush/Pro
 - **Export destination:** GitHub Actions artifact (7-day retention) + optional Google Drive Export folder (`1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx`)
 
+## Default Visual System (All Video Compositions)
+
+Every full video composition inherits the smooth editorial system from `src/components/`:
+
+- **Canvas:** `EditorialCanvas` — dark grid background (`#070B14`) with subtle masked gridlines and frame-driven parallax radial glows.
+- **Framing:** `EditorialCornerMarks` — subtle corner registration marks locked to `SAFE_ZONES`.
+- **Headers:** `ChapterHeader` — numbered step/chapter pill (e.g. `01 / THE CLAIM`) paired with a spring-settled display title.
+- **Progress indicator:** `ChapterProgressBar` — persistent bottom segmented chapter & progress bar rendered **outside** `TransitionSeries` inside `SafeArea` so it glides continuously without resetting on scene changes.
+- **Transitions:** `TransitionSeries` + `physicsFade()` soft crossfades (`24f` overlap) using `SPRING_PRESETS.gentle`, wrapped in `SoftScene` (subtle opacity/scale ease — **no harsh horizontal wipes or stiff linear slides**).
+- **3D stability:** Keep WebGL `<group scale={1}>` inside `Badge3D` and 3D diorama viewports; animate entrance/exit fade and gentle uniform scale strictly on the outer wrapper so geometry never flattens or squashes during scene exits.
+- **Callouts:** Place `CalloutArrow` anchors cleanly in open gutters (e.g. `labelPlacement="below"`) with zero overlap against cards, row labels, captions, or the bottom progress bar.
+
 ## Mobile-Safe Zones (Shorts / Reels / TikTok)
 
-Avoid placing captions, lower-thirds, or key badges inside platform UI overlays:
+Avoid placing captions, lower-thirds, corner marks, progress bars, or key badges inside platform UI overlays:
 
 | Edge | Safe Margin | Reason |
 | --- | --- | --- |
@@ -25,33 +37,48 @@ Avoid placing captions, lower-thirds, or key badges inside platform UI overlays:
 | Right | `140 px` | Like / comment / share / remix button stack |
 | Left | `64 px` | Screen edge padding and rounded corner clearance |
 
-Use `SAFE_ZONES` from `src/components/safeZones.ts` or wrap content in `<SafeArea>` so elements stay readable on every device.
+Use `SAFE_ZONES` from `src/components/safeZones.ts` or wrap content in `<SafeArea>`.
+
+Vertical stack inside `SafeArea` (`y = 180..1580`):
+- **Header:** `y ≈ 212..392`
+- **Main stage / visual card:** `y ≈ 414..870`
+- **Info strip / legend:** `y ≈ 892..984`
+- **Callout gutter:** `y ≈ 998..1165`
+- **Hinglish subtitles (`KineticCaptions`):** `bottomOffset: 68` (`y ≈ 1372..1512`)
+- **Bottom progress/chapter bar (`ChapterProgressBar`):** `bottomOffset: 8` (`y ≈ 1538..1572`)
+
+## Subtitle Standard (Hinglish Default)
+
+- **Default language:** **Hinglish** (Romanized Hindi + English) using clean Latin sans typography (`Inter`) with high contrast and subtle active-phrase highlighting.
+- **Default prop schema:** `hinglishCues` (`SubtitleCue[]` with `text`, optional `startSec`/`endSec` or `weight`, and optional `accentWords`).
+- **Legacy fallback:** `devanagariCues` may be supported as an **optional fallback only** when explicitly provided.
+- **Clearance:** Keep active highlights jitter-free (constant horizontal padding) and clear of both `CalloutArrow` and `ChapterProgressBar`.
 
 ## Motion Language
 
-- **No stiff linear slides:** Drive entrances, exits, and emphasis beats with `spring()` or eased `interpolate()` (`Easing.bezier(0.22, 1, 0.36, 1)`).
-- **Recommended spring presets** (in `src/components/motion.ts`):
-  - `snappy`: crisp pop-in for badges, pills, and kinetic words
-  - `smooth`: balanced slide/settle for lower-thirds and callouts
-  - `bouncy`: playful overshoot for attention-grabbing icons or 3D badges
-- **Stagger:** Offset sequential caption words or list items by `3–5` frames (`100–167 ms` at 30fps).
-- **Hold & Exit:** Keep callouts readable for at least `1.2–2.0 s` before smoothly animating out over `10–14` frames.
+- **Default preset:** `SPRING_PRESETS.gentle` (`{ damping: 30, stiffness: 90, mass: 1.0 }`) and smooth cubic easing (`EASING.outCubic`, `EASING.inOutCubic`).
+- **Other presets** (`src/components/motion.ts`):
+  - `smooth`: balanced settle for lower-thirds and secondary panels
+  - `snappy`: crisp pop-in for compact badges or pills (overlays)
+  - `bouncy`: playful overshoot (use sparingly on standalone overlays)
+- **Crossfade overlap:** `24` frames (`0.8 s` at 30fps) between story chapters.
+- **Audio tail pad:** Always leave `+20` frames after audio end so closing speech and fade-outs never clip.
 
-## Color & Typography Notes
+## Color & Typography Tokens (`src/components/tokens.ts`)
 
-Fill in your channel-specific tokens as your style evolves:
-
-- **Primary Accent:** `#38BDF8` (electric sky) — swap to match your brand
+- **Background:** `#070B14`
+- **Surface Dark:** `rgba(12, 16, 26, 0.86)` with `1px solid rgba(255, 255, 255, 0.14)` border
+- **Primary Accent:** `#38BDF8` (electric sky)
 - **Secondary Accent:** `#FACC15` (highlight yellow for active caption keywords)
-- **Surface Dark:** `rgba(12, 16, 26, 0.84)` with subtle `1px solid rgba(255, 255, 255, 0.14)` border
+- **Neutral Accent:** `#94A3B8` (muted slate for factual / unverified states)
+- **Emerald Accent:** `#34D399` (safe scope / permission boundary)
 - **Text Primary:** `#F8FAFC`
 - **Text Muted:** `#CBD5E1`
-- **Font:** `Inter` / `Space Grotesk` via `@remotion/google-fonts`
+- **Display Font:** `Space Grotesk` via `@remotion/google-fonts`
+- **Body / Subtitle Font:** `Inter` via `@remotion/google-fonts`
 
 ## Reference Notes Log
 
-Track shots, pacing benchmarks, or creator references here:
-
-- **Hook pacing:** Visual movement within the first `6–10` frames; first kinetic emphasis by frame `15`.
+- **Hook pacing:** Visual movement within the first `6–10` frames; first numbered chapter visible immediately.
 - **Callout arrows:** Draw path progressively with `@remotion/paths` (`evolvePath`) and settle the arrowhead smoothly.
-- **3D badges:** Keep subtle (gentle Y-axis sway, clean studio lighting, no heavy shaders) so renders stay fast on CPU-only GitHub Actions runners.
+- **3D dioramas & badges:** Keep studio lighting lightweight with no heavy shaders or external HDRIs so CPU-only GitHub Actions runners (`--gl=swangle`) stay fast and deterministic.

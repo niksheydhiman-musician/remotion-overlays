@@ -1,13 +1,13 @@
 import React from 'react';
 import { interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
-import { loadFont as loadInter } from '@remotion/google-fonts/Inter';
 import { EASING, getEnterExit, springProgress } from './motion';
 import { SAFE_ZONES } from './safeZones';
-
-const { fontFamily } = loadInter('normal', {
-  weights: ['600', '700', '800', '900'],
-  subsets: ['latin'],
-});
+import {
+  resolveSubtitleWords,
+  selectSubtitleCues,
+  type SubtitleCue,
+} from './subtitles';
+import { BODY_FONT, STYLE_TOKENS } from './tokens';
 
 export interface CaptionWord {
   text: string;
@@ -20,8 +20,12 @@ export interface CaptionWord {
 }
 
 export interface KineticCaptionsProps {
-  /** Explicit timed words (ideal for synced voiceover captions). */
+  /** Pre-resolved timed words (used when caller already computed frame timings). */
   words?: CaptionWord[];
+  /** Primary default: Hinglish (Romanized Hindi/English) subtitle cues. */
+  hinglishCues?: SubtitleCue[];
+  /** Optional legacy fallback only when Devanagari subtitles are explicitly supplied. */
+  devanagariCues?: SubtitleCue[];
   /** Simple fallback sentence auto-spaced using `startFrame` + `framesPerWord`. */
   text?: string;
   startFrame?: number;
@@ -31,49 +35,66 @@ export interface KineticCaptionsProps {
   textColor?: string;
   backdropColor?: string;
   showBackdrop?: boolean;
-  /** Extra offset above the Shorts/Reels bottom safe margin. */
+  /**
+   * Extra offset above SAFE_ZONES.bottom.
+   * Defaults to 68px so captions sit cleanly above ChapterProgressBar (bottomOffset: 8px).
+   */
   bottomOffset?: number;
   fontSize?: number;
   exitFrames?: number;
 }
 
 /**
- * Word-by-word animated captions locked inside mobile-safe margins
- * (clear of YouTube Shorts / Instagram Reels bottom & right UI stacks).
- * Uses constant padding so active highlights stay rock-steady without reflow jitter.
+ * Hinglish-first animated subtitle bar locked inside Shorts/Reels mobile-safe margins.
+ * Uses clean Latin sans typography, high contrast, constant padding (zero reflow jitter),
+ * and subtle active-phrase highlighting clear of CalloutArrow and ChapterProgressBar.
  */
 export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
   words,
+  hinglishCues,
+  devanagariCues,
   text = '',
   startFrame = 0,
   framesPerWord = 6,
   accentWords = [],
-  accentColor = '#FACC15',
-  textColor = '#F8FAFC',
-  backdropColor = 'rgba(10, 14, 24, 0.78)',
+  accentColor = STYLE_TOKENS.secondary,
+  textColor = STYLE_TOKENS.textPrimary,
+  backdropColor = 'rgba(10, 14, 24, 0.84)',
   showBackdrop = true,
-  bottomOffset = 48,
-  fontSize = 56,
+  bottomOffset = 68,
+  fontSize = 44,
   exitFrames = 14,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  const accentSet = new Set(accentWords.map((w) => w.toLowerCase()));
+  const resolvedWords: CaptionWord[] = (() => {
+    if (words && words.length > 0) return words;
 
-  const resolvedWords: CaptionWord[] =
-    words && words.length > 0
-      ? words
-      : text
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((word, index) => ({
-            text: word,
-            startFrame: startFrame + index * framesPerWord,
-            endFrame: startFrame + (index + 1) * framesPerWord,
-            accent: accentSet.has(word.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()),
-          }));
+    if ((hinglishCues && hinglishCues.length > 0) || (devanagariCues && devanagariCues.length > 0)) {
+      const activeCues = selectSubtitleCues(hinglishCues, devanagariCues, text, accentWords);
+      return resolveSubtitleWords({
+        cues: activeCues,
+        durationInFrames,
+        fps,
+        defaultAccentWords: accentWords,
+        leadInFrames: startFrame,
+        tailReserveFrames: exitFrames + 8,
+      });
+    }
+
+    const accentSet = new Set(accentWords.map((w) => w.toLowerCase()));
+    return text
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word, index) => ({
+        text: word,
+        startFrame: startFrame + index * framesPerWord,
+        endFrame: startFrame + (index + 1) * framesPerWord,
+        accent: accentSet.has(word.replace(/[^a-zA-Z0-9\u0900-\u097F]/g, '').toLowerCase()),
+      }));
+  })();
 
   const { progress: containerProgress } = getEnterExit(frame, fps, {
     delay: Math.max(0, (resolvedWords[0]?.startFrame ?? 0) - 2),
@@ -82,7 +103,7 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
     exitFrames,
   });
 
-  const containerY = interpolate(containerProgress, [0, 1], [24, 0]);
+  const containerY = interpolate(containerProgress, [0, 1], [18, 0]);
 
   return (
     <div
@@ -104,13 +125,13 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '8px 6px',
-          padding: showBackdrop ? '20px 26px' : 0,
-          borderRadius: 26,
+          gap: '6px 4px',
+          padding: showBackdrop ? '16px 24px' : 0,
+          borderRadius: 24,
           backgroundColor: showBackdrop ? backdropColor : 'transparent',
           border: showBackdrop ? '1px solid rgba(255, 255, 255, 0.14)' : 'none',
-          boxShadow: showBackdrop ? '0 16px 44px rgba(0, 0, 0, 0.36)' : 'none',
-          fontFamily,
+          boxShadow: showBackdrop ? '0 16px 42px rgba(0, 0, 0, 0.4)' : 'none',
+          fontFamily: BODY_FONT,
           maxWidth: '100%',
         }}
       >
@@ -126,10 +147,11 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
           });
 
           const isActive = frame >= word.startFrame && frame < nextStart;
+          const isSpoken = frame >= word.startFrame;
           const scale =
-            interpolate(reveal, [0, 1], [0.92, 1]) + (isActive ? 0.035 : 0);
+            interpolate(reveal, [0, 1], [0.95, 1]) + (isActive ? 0.03 : 0);
 
-          const translateY = interpolate(reveal, [0, 1], [12, 0]);
+          const translateY = interpolate(reveal, [0, 1], [8, 0]);
           const opacity = interpolate(reveal, [0, 0.5, 1], [0, 1, 1], {
             easing: EASING.outCubic,
           });
@@ -140,25 +162,28 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
               style={{
                 display: 'inline-block',
                 fontSize,
-                fontWeight: 800,
-                lineHeight: 1.16,
-                letterSpacing: '-0.02em',
+                fontWeight: 700,
+                lineHeight: 1.2,
+                letterSpacing: '-0.015em',
                 color: word.accent
                   ? accentColor
                   : isActive
                     ? '#FFFFFF'
                     : textColor,
-                opacity: frame < word.startFrame - 1 ? 0 : isActive || word.accent ? opacity : opacity * 0.88,
+                opacity: !isSpoken
+                  ? 0.28
+                  : isActive || word.accent
+                    ? opacity
+                    : opacity * 0.88,
                 transform: `translateY(${translateY}px) scale(${scale})`,
-                textShadow: '0 3px 14px rgba(0, 0, 0, 0.6)',
-                padding: '2px 8px',
-                borderRadius: 12,
+                textShadow: '0 2px 12px rgba(0, 0, 0, 0.55)',
+                padding: '2px 7px',
+                borderRadius: 10,
                 backgroundColor: isActive
                   ? word.accent
-                    ? 'rgba(250, 204, 21, 0.14)'
-                    : 'rgba(56, 189, 248, 0.16)'
+                    ? 'rgba(250, 204, 21, 0.16)'
+                    : 'rgba(56, 189, 248, 0.18)'
                   : 'transparent',
-                transition: 'none',
               }}
             >
               {word.text}

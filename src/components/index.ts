@@ -8,12 +8,38 @@ export {
 export { SafeArea, type SafeAreaProps } from './SafeArea';
 
 export {
+  STYLE_TOKENS,
+  DISPLAY_FONT,
+  BODY_FONT,
+  type AccentTint,
+} from './tokens';
+
+export {
   SPRING_PRESETS,
   EASING,
   springProgress,
   getEnterExit,
   type SpringPresetName,
 } from './motion';
+
+export {
+  EditorialCanvas,
+  EditorialCornerMarks,
+  ChapterHeader,
+  ChapterProgressBar,
+  type EditorialCanvasProps,
+  type EditorialCornerMarksProps,
+  type ChapterHeaderProps,
+  type ChapterSegment,
+  type ChapterProgressBarProps,
+} from './EditorialFrame';
+
+export {
+  selectSubtitleCues,
+  resolveSubtitleWords,
+  type SubtitleCue,
+  type SubtitleLanguageProps,
+} from './subtitles';
 
 export {
   KineticCaptions,

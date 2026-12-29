@@ -19,7 +19,7 @@ interface DioramaViewportProps {
  */
 const DioramaViewport: React.FC<DioramaViewportProps> = ({
   width = 860,
-  height = 468,
+  height = 456,
   borderColor = 'rgba(56, 189, 248, 0.28)',
   cameraPosition = [0, 3.6, 6.2],
   fov = 34,
