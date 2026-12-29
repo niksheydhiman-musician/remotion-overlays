@@ -6,7 +6,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 
 | Composition ID | Duration | Background | Description |
 | --- | --- | --- | --- |
-| `ClaudeScanningLaptops` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Opaque | Full explainer video synced to `public/audio/claudescanninglaptop.mp3` (1037f incl. +20f tail pad) with soft `TransitionSeries` crossfades, `Badge3D`, `CalloutArrow`, `LowerThird`, & `KineticCaptions` |
+| `ClaudeScanningLaptops` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Opaque | 5-beat miniature 3D diorama synced to `public/audio/claudescanninglaptop.mp3` (1037f incl. +20f tail pad): `01 / THE CLAIM`, `02 / THE THREAD`, `03 / PROOF CHECK`, `04 / ACCESS SCOPE`, and `05 / YOUR TAKE` (`Comments mein batao`) |
 | `OverlayShowcase` | 5s (150f) | Transparent | `Badge3D`, `CalloutArrow`, and `KineticCaptions` combined |
 | `LowerThirdOverlay` | 4s (120f) | Transparent | Glassmorphic lower-third with Lucide icon & staggered spring reveal |
 | `CalloutOverlay` | 3s (90f) | Transparent | Curved SVG callout arrow via `@remotion/paths` with pulse ring |
