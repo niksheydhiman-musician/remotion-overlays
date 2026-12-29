@@ -6,6 +6,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 
 | Composition ID | Duration | Background | Description |
 | --- | --- | --- | --- |
+| `ClaudeScanningLaptops` | Matches voiceover (`ffprobe` @ 30fps) | Opaque | Full explainer video synced to `public/audio/Claude Scanning Laptops.mp3` with 2s hook, `TransitionSeries`, motion blur, `Badge3D`, `CalloutArrow`, `LowerThird`, & `KineticCaptions` |
 | `OverlayShowcase` | 5s (150f) | Transparent | `Badge3D`, `CalloutArrow`, and `KineticCaptions` combined |
 | `LowerThirdOverlay` | 4s (120f) | Transparent | Glassmorphic lower-third with Lucide icon & staggered spring reveal |
 | `CalloutOverlay` | 3s (90f) | Transparent | Curved SVG callout arrow via `@remotion/paths` with pulse ring |
@@ -16,16 +17,22 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 
 1. Open **Actions → Render Video → Run workflow**.
 2. Set:
-   - `composition`: one of the IDs above (e.g. `OverlayShowcase`)
-   - `output_name`: filename without extension (e.g. `intro-overlay`)
+   - `composition`: one of the IDs above (e.g. `ClaudeScanningLaptops`)
+   - `output_name`: filename without extension (e.g. `claude-scanning-laptops`)
    - `mode`:
-     - `overlay` → transparent `.webm` (`--codec=vp8 --pixel-format=yuva420p`)
      - `mp4` → full H.264 `.mp4` composite
+     - `overlay` → transparent `.webm` (`--codec=vp8 --pixel-format=yuva420p`)
 3. Download the rendered clip from the workflow **Artifacts** (retained for 7 days).
 
-### Optional Google Drive Export
+### Google Drive Sync & Export
 
-Add a repository secret named `GDRIVE_RCLONE_CONFIG` containing your `rclone.conf` contents (with a Google Drive remote). When set, rendered files are automatically uploaded to the Export folder (`1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx`). When unset, the step is skipped cleanly.
+Add a repository secret named `GDRIVE_RCLONE_CONFIG` containing your `rclone.conf` contents (with a Google Drive remote). When set, the workflow automatically:
+- Pulls `*.mp3` / `*.wav` voiceovers from **Audio** (`1NpZodivuDOa261MpW20qFeizioQtho8Y`) into `public/audio/`
+- Pulls `*.mp4` / `*.mov` raw footage from **Raw** (`1PqSHSQBgbyS8kcOWOrTea_vL0UikzUm4`) into `public/video/`
+- Measures the exact voiceover length with `ffprobe` for `ClaudeScanningLaptops`
+- Uploads rendered outputs straight to **Export** (`1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx`)
+
+When unset, Drive sync/export steps are skipped cleanly.
 
 ## Reusable Components (`src/components/`)
 

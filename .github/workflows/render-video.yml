@@ -4,23 +4,23 @@ on:
   workflow_dispatch:
     inputs:
       composition:
-        description: 'Remotion composition ID (e.g. OverlayShowcase, LowerThirdOverlay, CalloutOverlay, KineticCaptionsOverlay, FullCompositeDemo)'
+        description: 'Remotion composition ID (e.g. ClaudeScanningLaptops, OverlayShowcase, LowerThirdOverlay, CalloutOverlay, KineticCaptionsOverlay, FullCompositeDemo)'
         required: true
         type: string
-        default: 'OverlayShowcase'
+        default: 'ClaudeScanningLaptops'
       output_name:
         description: 'Output filename without extension'
         required: true
         type: string
-        default: 'overlay-clip'
+        default: 'claude-scanning-laptops'
       mode:
         description: 'Render mode: mp4 (full composite) or overlay (transparent .webm alpha-channel)'
         required: true
         type: choice
         options:
-          - overlay
           - mp4
-        default: overlay
+          - overlay
+        default: mp4
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -48,12 +48,68 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check Google Drive export secret
+        id: gdrive_check
+        env:
+          GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
+        run: |
+          if [ -n "$GDRIVE_RCLONE_CONFIG" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "GDRIVE_RCLONE_CONFIG not set; skipping Google Drive sync and export."
+          fi
+
+      - name: Pull Audio and Raw media from Google Drive via rclone
+        if: steps.gdrive_check.outputs.enabled == 'true'
+        env:
+          GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
+          GDRIVE_AUDIO_FOLDER_ID: '1NpZodivuDOa261MpW20qFeizioQtho8Y'
+          GDRIVE_RAW_FOLDER_ID: '1PqSHSQBgbyS8kcOWOrTea_vL0UikzUm4'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          mkdir -p public/audio public/video
+
+          RCLONE_CFG=$(mktemp)
+          trap 'rm -f "$RCLONE_CFG"' EXIT
+          printf '%s' "$GDRIVE_RCLONE_CONFIG" > "$RCLONE_CFG"
+          REMOTE=$(rclone --config "$RCLONE_CFG" listremotes | head -n1 | tr -d '\r')
+          if [ -z "$REMOTE" ]; then
+            echo "::error::No remote found in GDRIVE_RCLONE_CONFIG"
+            exit 1
+          fi
+
+          echo "Syncing Audio folder into public/audio/..."
+          rclone --config "$RCLONE_CFG" copy "${REMOTE}" public/audio/ \
+            --drive-root-folder-id "$GDRIVE_AUDIO_FOLDER_ID" \
+            --include "*.mp3" \
+            --include "*.wav" \
+            --stats-one-line \
+            --stats=10s
+
+          echo "Syncing Raw folder into public/video/..."
+          rclone --config "$RCLONE_CFG" copy "${REMOTE}" public/video/ \
+            --drive-root-folder-id "$GDRIVE_RAW_FOLDER_ID" \
+            --include "*.mp4" \
+            --include "*.mov" \
+            --include "*.MP4" \
+            --include "*.MOV" \
+            --stats-one-line \
+            --stats=10s
+
+          echo "Audio files pulled:"
+          ls -lh public/audio/
+          echo "Raw video files pulled:"
+          ls -lh public/video/
+
       - name: Render Remotion composition
         id: render
         env:
           COMPOSITION: ${{ inputs.composition }}
           OUTPUT_NAME: ${{ inputs.output_name }}
           MODE: ${{ inputs.mode }}
+          GDRIVE_ENABLED: ${{ steps.gdrive_check.outputs.enabled }}
         run: |
           mkdir -p out
           if [ -z "$COMPOSITION" ] || [ -z "$OUTPUT_NAME" ]; then
@@ -61,18 +117,42 @@ jobs:
             exit 1
           fi
 
+          PROPS_ARG=()
+          if [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
+            AUDIO_FILE="public/audio/Claude Scanning Laptops.mp3"
+            PROPS_FILE=$(mktemp --suffix=.json)
+            trap 'rm -f "$PROPS_FILE"' EXIT
+
+            if [ -f "$AUDIO_FILE" ]; then
+              AUDIO_DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO_FILE")
+              DURATION_FRAMES=$(node -e "const d = Number(process.argv[1]); if (!Number.isFinite(d) || d <= 0) process.exit(1); console.log(Math.ceil(d * 30));" "$AUDIO_DURATION")
+              echo "Detected voiceover duration: ${AUDIO_DURATION}s (${DURATION_FRAMES} frames @ 30fps)"
+              node -e "console.log(JSON.stringify({ durationInFrames: Number(process.argv[1]), hasAudio: true }))" "$DURATION_FRAMES" > "$PROPS_FILE"
+              PROPS_ARG=(--props="$PROPS_FILE")
+            elif [ "$GDRIVE_ENABLED" = "true" ]; then
+              echo "::error::Expected voiceover file not found after Drive sync: $AUDIO_FILE"
+              exit 1
+            else
+              echo "Warning: $AUDIO_FILE not found and Drive sync is disabled; rendering visual track only."
+              echo '{"hasAudio":false}' > "$PROPS_FILE"
+              PROPS_ARG=(--props="$PROPS_FILE")
+            fi
+          fi
+
           if [ "$MODE" = "overlay" ]; then
             OUTPUT_FILE="out/${OUTPUT_NAME}.webm"
             npx remotion render src/index.ts "$COMPOSITION" "$OUTPUT_FILE" \
               --codec=vp8 \
               --pixel-format=yuva420p \
-              --gl=swangle
+              --gl=swangle \
+              "${PROPS_ARG[@]}"
           elif [ "$MODE" = "mp4" ]; then
             OUTPUT_FILE="out/${OUTPUT_NAME}.mp4"
             npx remotion render src/index.ts "$COMPOSITION" "$OUTPUT_FILE" \
               --codec=h264 \
               --pixel-format=yuv420p \
-              --gl=swangle
+              --gl=swangle \
+              "${PROPS_ARG[@]}"
           else
             echo "::error::Unsupported mode: $MODE (expected 'mp4' or 'overlay')"
             exit 1
@@ -89,27 +169,13 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      - name: Check Google Drive export secret
-        id: gdrive_check
-        env:
-          GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
-        run: |
-          if [ -n "$GDRIVE_RCLONE_CONFIG" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "GDRIVE_RCLONE_CONFIG not set; skipping Google Drive export."
-          fi
-
       - name: Export rendered file to Google Drive via rclone
         if: steps.gdrive_check.outputs.enabled == 'true'
         env:
           GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
-          GDRIVE_FOLDER_ID: '1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx'
+          GDRIVE_EXPORT_FOLDER_ID: '1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx'
           OUTPUT_FILE: ${{ steps.render.outputs.output_file }}
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq rclone
           RCLONE_CFG=$(mktemp)
           trap 'rm -f "$RCLONE_CFG"' EXIT
           printf '%s' "$GDRIVE_RCLONE_CONFIG" > "$RCLONE_CFG"
@@ -119,6 +185,6 @@ jobs:
             exit 1
           fi
           rclone --config "$RCLONE_CFG" copy "$OUTPUT_FILE" "${REMOTE}" \
-            --drive-root-folder-id "$GDRIVE_FOLDER_ID" \
+            --drive-root-folder-id "$GDRIVE_EXPORT_FOLDER_ID" \
             --stats-one-line \
             --stats=10s

@@ -6,10 +6,37 @@ import { LowerThirdOverlay } from './compositions/LowerThirdOverlay';
 import { CalloutOverlay } from './compositions/CalloutOverlay';
 import { KineticCaptionsOverlay } from './compositions/KineticCaptionsOverlay';
 import { FullCompositeDemo } from './compositions/FullCompositeDemo';
+import {
+  ClaudeScanningLaptops,
+  type ClaudeScanningLaptopsProps,
+} from './compositions/ClaudeScanningLaptops';
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      <Composition
+        id="ClaudeScanningLaptops"
+        component={ClaudeScanningLaptops}
+        durationInFrames={900}
+        fps={VIDEO_CONFIG.fps}
+        width={VIDEO_CONFIG.width}
+        height={VIDEO_CONFIG.height}
+        defaultProps={{
+          hasAudio: true,
+        }}
+        calculateMetadata={({ props }) => {
+          const typed = props as ClaudeScanningLaptopsProps;
+          return {
+            durationInFrames:
+              typeof typed.durationInFrames === 'number' &&
+              Number.isFinite(typed.durationInFrames) &&
+              typed.durationInFrames > 0
+                ? Math.round(typed.durationInFrames)
+                : 900,
+          };
+        }}
+      />
+
       <Composition
         id="OverlayShowcase"
         component={OverlayShowcase}
