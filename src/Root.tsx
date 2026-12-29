@@ -8,6 +8,8 @@ import { KineticCaptionsOverlay } from './compositions/KineticCaptionsOverlay';
 import { FullCompositeDemo } from './compositions/FullCompositeDemo';
 import {
   ClaudeScanningLaptops,
+  DEFAULT_CLAUDE_AUDIO_FILE,
+  DEFAULT_CLAUDE_DURATION_FRAMES,
   type ClaudeScanningLaptopsProps,
 } from './compositions/ClaudeScanningLaptops';
 
@@ -17,11 +19,12 @@ export const RemotionRoot: React.FC = () => {
       <Composition
         id="ClaudeScanningLaptops"
         component={ClaudeScanningLaptops}
-        durationInFrames={900}
+        durationInFrames={DEFAULT_CLAUDE_DURATION_FRAMES}
         fps={VIDEO_CONFIG.fps}
         width={VIDEO_CONFIG.width}
         height={VIDEO_CONFIG.height}
         defaultProps={{
+          audioFile: DEFAULT_CLAUDE_AUDIO_FILE,
           hasAudio: true,
         }}
         calculateMetadata={({ props }) => {
@@ -32,7 +35,7 @@ export const RemotionRoot: React.FC = () => {
               Number.isFinite(typed.durationInFrames) &&
               typed.durationInFrames > 0
                 ? Math.round(typed.durationInFrames)
-                : 900,
+                : DEFAULT_CLAUDE_DURATION_FRAMES,
           };
         }}
       />

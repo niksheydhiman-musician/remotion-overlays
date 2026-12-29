@@ -23,7 +23,11 @@ export {
 
 export { LowerThird, type LowerThirdProps } from './LowerThird';
 
-export { CalloutArrow, type CalloutArrowProps } from './CalloutArrow';
+export {
+  CalloutArrow,
+  type CalloutArrowProps,
+  type CalloutLabelPlacement,
+} from './CalloutArrow';
 
 export { Badge3D, type Badge3DProps, type BadgeShape } from './Badge3D';
 
@@ -33,7 +37,9 @@ export {
   physicsSlide,
   physicsWipe,
   physicsFade,
+  SoftScene,
   MotionBlurScene,
   type SpringTransitionOptions,
+  type SoftSceneProps,
   type MotionBlurSceneProps,
 } from './SceneTransition';

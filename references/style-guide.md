@@ -6,6 +6,10 @@ Keep notes, visual inspiration, and brand tokens here instead of committing raw 
 
 - **Resolution:** `1080 × 1920` (9:16 vertical)
 - **Frame rate:** `30 fps`
+- **Duration rule (repo-wide):** Every video composition **must** derive its total `durationInFrames` from its assigned voiceover audio file (measured via `ffprobe` in CI or `getAudioDurationInSeconds` locally) — **never** from a hardcoded frame cap. Always add a short tail pad so speech never clips mid-sentence:
+  ```text
+  durationInFrames = Math.ceil(durationSec * fps) + 20
+  ```
 - **Full composite (`mode: mp4`):** H.264 (`yuv420p`) `.mp4` for standalone animations or backgrounds
 - **Transparent overlay (`mode: overlay`):** VP8 (`yuva420p`) `.webm` with alpha channel for layering over Android phone footage in CapCut, VN, DaVinci Resolve, or Premiere Rush/Pro
 - **Export destination:** GitHub Actions artifact (7-day retention) + optional Google Drive Export folder (`1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx`)

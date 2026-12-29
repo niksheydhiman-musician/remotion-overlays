@@ -21,6 +21,11 @@ on:
           - mp4
           - overlay
         default: mp4
+      audio_file:
+        description: 'Optional voiceover filename inside public/audio/ (defaults to claudescanninglaptop.mp3; auto-detects if missing)'
+        required: false
+        type: string
+        default: 'claudescanninglaptop.mp3'
 
 permissions:
   contents: read
@@ -57,7 +62,7 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "GDRIVE_RCLONE_CONFIG not set; skipping Google Drive sync and export."
+            echo "GDRIVE_RCLONE_CONFIG not set; skipping Google Drive sync/export and using repo media."
           fi
 
       - name: Pull Audio and Raw media from Google Drive via rclone
@@ -98,10 +103,10 @@ jobs:
             --stats-one-line \
             --stats=10s
 
-          echo "Audio files pulled:"
-          ls -lh public/audio/
-          echo "Raw video files pulled:"
-          ls -lh public/video/
+          echo "Audio files available:"
+          ls -lh public/audio/ || true
+          echo "Raw video files available:"
+          ls -lh public/video/ || true
 
       - name: Render Remotion composition
         id: render
@@ -109,34 +114,54 @@ jobs:
           COMPOSITION: ${{ inputs.composition }}
           OUTPUT_NAME: ${{ inputs.output_name }}
           MODE: ${{ inputs.mode }}
-          GDRIVE_ENABLED: ${{ steps.gdrive_check.outputs.enabled }}
+          AUDIO_FILE_INPUT: ${{ inputs.audio_file }}
+          FPS: '30'
+          TAIL_PAD_FRAMES: '20'
         run: |
-          mkdir -p out
+          mkdir -p out public/audio
           if [ -z "$COMPOSITION" ] || [ -z "$OUTPUT_NAME" ]; then
             echo "::error::composition and output_name inputs are required"
             exit 1
           fi
 
-          PROPS_ARG=()
-          if [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
-            AUDIO_FILE="public/audio/Claude Scanning Laptops.mp3"
-            PROPS_FILE=$(mktemp --suffix=.json)
-            trap 'rm -f "$PROPS_FILE"' EXIT
+          PROPS_FILE=$(mktemp --suffix=.json)
+          trap 'rm -f "$PROPS_FILE"' EXIT
 
-            if [ -f "$AUDIO_FILE" ]; then
-              AUDIO_DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$AUDIO_FILE")
-              DURATION_FRAMES=$(node -e "const d = Number(process.argv[1]); if (!Number.isFinite(d) || d <= 0) process.exit(1); console.log(Math.ceil(d * 30));" "$AUDIO_DURATION")
-              echo "Detected voiceover duration: ${AUDIO_DURATION}s (${DURATION_FRAMES} frames @ 30fps)"
-              node -e "console.log(JSON.stringify({ durationInFrames: Number(process.argv[1]), hasAudio: true }))" "$DURATION_FRAMES" > "$PROPS_FILE"
-              PROPS_ARG=(--props="$PROPS_FILE")
-            elif [ "$GDRIVE_ENABLED" = "true" ]; then
-              echo "::error::Expected voiceover file not found after Drive sync: $AUDIO_FILE"
+          # Resolve voiceover file: requested input -> default claudescanninglaptop.mp3 -> first file in public/audio/
+          RESOLVED_AUDIO=""
+          if [ -n "$AUDIO_FILE_INPUT" ] && [ -f "public/audio/${AUDIO_FILE_INPUT}" ]; then
+            RESOLVED_AUDIO="public/audio/${AUDIO_FILE_INPUT}"
+          elif [ -f "public/audio/claudescanninglaptop.mp3" ]; then
+            RESOLVED_AUDIO="public/audio/claudescanninglaptop.mp3"
+          else
+            RESOLVED_AUDIO=$(find public/audio -maxdepth 1 -type f \( -iname "*.mp3" -o -iname "*.wav" \) | sort | head -n1 || true)
+          fi
+
+          if [ -n "$RESOLVED_AUDIO" ]; then
+            AUDIO_BASENAME=$(basename "$RESOLVED_AUDIO")
+            AUDIO_DURATION=$(ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$RESOLVED_AUDIO")
+            DURATION_FRAMES=$(node -e "
+              const d = Number(process.argv[1]);
+              const fps = Number(process.argv[2]);
+              const pad = Number(process.argv[3]);
+              if (!Number.isFinite(d) || d <= 0) process.exit(1);
+              console.log(Math.ceil(d * fps) + pad);
+            " "$AUDIO_DURATION" "$FPS" "$TAIL_PAD_FRAMES")
+            echo "Using voiceover: $RESOLVED_AUDIO (${AUDIO_DURATION}s -> ${DURATION_FRAMES} frames @ ${FPS}fps incl. +${TAIL_PAD_FRAMES}f tail pad)"
+            node -e "
+              console.log(JSON.stringify({
+                durationInFrames: Number(process.argv[1]),
+                hasAudio: true,
+                audioFile: process.argv[2]
+              }));
+            " "$DURATION_FRAMES" "$AUDIO_BASENAME" > "$PROPS_FILE"
+          else
+            if [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
+              echo "::error::No voiceover file found in public/audio/ (expected claudescanninglaptop.mp3)"
               exit 1
-            else
-              echo "Warning: $AUDIO_FILE not found and Drive sync is disabled; rendering visual track only."
-              echo '{"hasAudio":false}' > "$PROPS_FILE"
-              PROPS_ARG=(--props="$PROPS_FILE")
             fi
+            echo "No audio file found in public/audio/; rendering with hasAudio=false."
+            echo '{"hasAudio":false}' > "$PROPS_FILE"
           fi
 
           if [ "$MODE" = "overlay" ]; then
@@ -145,14 +170,14 @@ jobs:
               --codec=vp8 \
               --pixel-format=yuva420p \
               --gl=swangle \
-              "${PROPS_ARG[@]}"
+              --props="$PROPS_FILE"
           elif [ "$MODE" = "mp4" ]; then
             OUTPUT_FILE="out/${OUTPUT_NAME}.mp4"
             npx remotion render src/index.ts "$COMPOSITION" "$OUTPUT_FILE" \
               --codec=h264 \
               --pixel-format=yuv420p \
               --gl=swangle \
-              "${PROPS_ARG[@]}"
+              --props="$PROPS_FILE"
           else
             echo "::error::Unsupported mode: $MODE (expected 'mp4' or 'overlay')"
             exit 1

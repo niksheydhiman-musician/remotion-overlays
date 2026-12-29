@@ -40,6 +40,7 @@ export interface KineticCaptionsProps {
 /**
  * Word-by-word animated captions locked inside mobile-safe margins
  * (clear of YouTube Shorts / Instagram Reels bottom & right UI stacks).
+ * Uses constant padding so active highlights stay rock-steady without reflow jitter.
  */
 export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
   words,
@@ -49,11 +50,11 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
   accentWords = [],
   accentColor = '#FACC15',
   textColor = '#F8FAFC',
-  backdropColor = 'rgba(10, 14, 24, 0.72)',
+  backdropColor = 'rgba(10, 14, 24, 0.78)',
   showBackdrop = true,
   bottomOffset = 48,
-  fontSize = 62,
-  exitFrames = 10,
+  fontSize = 56,
+  exitFrames = 14,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
@@ -76,12 +77,12 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
 
   const { progress: containerProgress } = getEnterExit(frame, fps, {
     delay: Math.max(0, (resolvedWords[0]?.startFrame ?? 0) - 2),
-    preset: 'smooth',
+    preset: 'gentle',
     durationInFrames,
     exitFrames,
   });
 
-  const containerY = interpolate(containerProgress, [0, 1], [36, 0]);
+  const containerY = interpolate(containerProgress, [0, 1], [24, 0]);
 
   return (
     <div
@@ -103,12 +104,12 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '10px 16px',
-          padding: showBackdrop ? '22px 30px' : 0,
-          borderRadius: 28,
+          gap: '8px 6px',
+          padding: showBackdrop ? '20px 26px' : 0,
+          borderRadius: 26,
           backgroundColor: showBackdrop ? backdropColor : 'transparent',
           border: showBackdrop ? '1px solid rgba(255, 255, 255, 0.14)' : 'none',
-          boxShadow: showBackdrop ? '0 18px 48px rgba(0, 0, 0, 0.36)' : 'none',
+          boxShadow: showBackdrop ? '0 16px 44px rgba(0, 0, 0, 0.36)' : 'none',
           fontFamily,
           maxWidth: '100%',
         }}
@@ -119,29 +120,19 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
             resolvedWords[index + 1]?.startFrame ??
             durationInFrames - exitFrames;
 
-          const pop = springProgress(frame, fps, {
+          const reveal = springProgress(frame, fps, {
             delay: word.startFrame,
-            preset: 'snappy',
+            preset: 'gentle',
           });
 
           const isActive = frame >= word.startFrame && frame < nextStart;
-          const activePulse = isActive
-            ? springProgress(frame, fps, {
-                delay: word.startFrame,
-                preset: 'bouncy',
-              })
-            : 0;
-
           const scale =
-            interpolate(pop, [0, 1], [0.72, 1]) +
-            interpolate(activePulse, [0, 1], [0, 0.08]);
+            interpolate(reveal, [0, 1], [0.92, 1]) + (isActive ? 0.035 : 0);
 
-          const translateY = interpolate(pop, [0, 1], [22, 0]);
-          const opacity = interpolate(pop, [0, 0.4, 1], [0, 1, 1], {
+          const translateY = interpolate(reveal, [0, 1], [12, 0]);
+          const opacity = interpolate(reveal, [0, 0.5, 1], [0, 1, 1], {
             easing: EASING.outCubic,
           });
-
-          const highlighted = word.accent || isActive;
 
           return (
             <span
@@ -149,30 +140,25 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
               style={{
                 display: 'inline-block',
                 fontSize,
-                fontWeight: 900,
-                lineHeight: 1.12,
-                letterSpacing: '-0.025em',
+                fontWeight: 800,
+                lineHeight: 1.16,
+                letterSpacing: '-0.02em',
                 color: word.accent
                   ? accentColor
                   : isActive
                     ? '#FFFFFF'
                     : textColor,
-                opacity: frame < word.startFrame - 1 ? 0 : opacity,
+                opacity: frame < word.startFrame - 1 ? 0 : isActive || word.accent ? opacity : opacity * 0.88,
                 transform: `translateY(${translateY}px) scale(${scale})`,
-                textShadow: highlighted
-                  ? `0 4px 20px rgba(0, 0, 0, 0.65), 0 0 24px ${
-                      word.accent
-                        ? 'rgba(250, 204, 21, 0.38)'
-                        : 'rgba(56, 189, 248, 0.32)'
-                    }`
-                  : '0 4px 16px rgba(0, 0, 0, 0.68)',
-                padding: isActive ? '2px 10px' : '2px 2px',
-                borderRadius: 14,
+                textShadow: '0 3px 14px rgba(0, 0, 0, 0.6)',
+                padding: '2px 8px',
+                borderRadius: 12,
                 backgroundColor: isActive
                   ? word.accent
-                    ? 'rgba(250, 204, 21, 0.16)'
-                    : 'rgba(56, 189, 248, 0.22)'
+                    ? 'rgba(250, 204, 21, 0.14)'
+                    : 'rgba(56, 189, 248, 0.16)'
                   : 'transparent',
+                transition: 'none',
               }}
             >
               {word.text}

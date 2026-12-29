@@ -6,7 +6,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 
 | Composition ID | Duration | Background | Description |
 | --- | --- | --- | --- |
-| `ClaudeScanningLaptops` | Matches voiceover (`ffprobe` @ 30fps) | Opaque | Full explainer video synced to `public/audio/Claude Scanning Laptops.mp3` with 2s hook, `TransitionSeries`, motion blur, `Badge3D`, `CalloutArrow`, `LowerThird`, & `KineticCaptions` |
+| `ClaudeScanningLaptops` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Opaque | Full explainer video synced to `public/audio/claudescanninglaptop.mp3` (1037f incl. +20f tail pad) with soft `TransitionSeries` crossfades, `Badge3D`, `CalloutArrow`, `LowerThird`, & `KineticCaptions` |
 | `OverlayShowcase` | 5s (150f) | Transparent | `Badge3D`, `CalloutArrow`, and `KineticCaptions` combined |
 | `LowerThirdOverlay` | 4s (120f) | Transparent | Glassmorphic lower-third with Lucide icon & staggered spring reveal |
 | `CalloutOverlay` | 3s (90f) | Transparent | Curved SVG callout arrow via `@remotion/paths` with pulse ring |
@@ -22,6 +22,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
    - `mode`:
      - `mp4` → full H.264 `.mp4` composite
      - `overlay` → transparent `.webm` (`--codec=vp8 --pixel-format=yuva420p`)
+   - `audio_file`: optional filename inside `public/audio/` (defaults to `claudescanninglaptop.mp3`; auto-detects if omitted)
 3. Download the rendered clip from the workflow **Artifacts** (retained for 7 days).
 
 ### Google Drive Sync & Export
@@ -29,10 +30,9 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 Add a repository secret named `GDRIVE_RCLONE_CONFIG` containing your `rclone.conf` contents (with a Google Drive remote). When set, the workflow automatically:
 - Pulls `*.mp3` / `*.wav` voiceovers from **Audio** (`1NpZodivuDOa261MpW20qFeizioQtho8Y`) into `public/audio/`
 - Pulls `*.mp4` / `*.mov` raw footage from **Raw** (`1PqSHSQBgbyS8kcOWOrTea_vL0UikzUm4`) into `public/video/`
-- Measures the exact voiceover length with `ffprobe` for `ClaudeScanningLaptops`
 - Uploads rendered outputs straight to **Export** (`1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx`)
 
-When unset, Drive sync/export steps are skipped cleanly.
+Even without `GDRIVE_RCLONE_CONFIG`, the workflow runs cleanly using `public/audio/claudescanninglaptop.mp3` and computes `durationInFrames = Math.ceil(durationSec * 30) + 20` via `ffprobe`.
 
 ## Reusable Components (`src/components/`)
 
