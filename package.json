@@ -1,0 +1,26 @@
+{
+  "name": "remotion-overlays",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight 1080x1920 (30fps) Remotion motion-graphic overlays rendered via GitHub Actions",
+  "scripts": {
+    "dev": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts",
+    "render:overlay": "remotion render src/index.ts LowerThirdOverlay out/lower-third.webm --codec=vp8 --pixel-format=yuva420p",
+    "compositions": "remotion compositions src/index.ts"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/bundler": "4.0.552",
+    "@remotion/cli": "4.0.552",
+    "@remotion/google-fonts": "4.0.552",
+    "@remotion/motion-blur": "4.0.552",
+    "@remotion/paths": "4.0.552",
+    "@remotion/three": "4.0.552",
+    "@remotion/transitions": "4.0.552",
+    "@types/three": "0.188.0",
+    "lucide-react": "1.96.0",
+    "remotion": "4.0.552",
+    "three": "0.188.0"
+  }
+}

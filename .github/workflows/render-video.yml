@@ -1,0 +1,124 @@
+name: Render Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      composition:
+        description: 'Remotion composition ID (e.g. OverlayShowcase, LowerThirdOverlay, CalloutOverlay, KineticCaptionsOverlay, FullCompositeDemo)'
+        required: true
+        type: string
+        default: 'OverlayShowcase'
+      output_name:
+        description: 'Output filename without extension'
+        required: true
+        type: string
+        default: 'overlay-clip'
+      mode:
+        description: 'Render mode: mp4 (full composite) or overlay (transparent .webm alpha-channel)'
+        required: true
+        type: choice
+        options:
+          - overlay
+          - mp4
+        default: overlay
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20 with npm cache
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Render Remotion composition
+        id: render
+        env:
+          COMPOSITION: ${{ inputs.composition }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          mkdir -p out
+          if [ -z "$COMPOSITION" ] || [ -z "$OUTPUT_NAME" ]; then
+            echo "::error::composition and output_name inputs are required"
+            exit 1
+          fi
+
+          if [ "$MODE" = "overlay" ]; then
+            OUTPUT_FILE="out/${OUTPUT_NAME}.webm"
+            npx remotion render src/index.ts "$COMPOSITION" "$OUTPUT_FILE" \
+              --codec=vp8 \
+              --pixel-format=yuva420p \
+              --gl=swangle
+          elif [ "$MODE" = "mp4" ]; then
+            OUTPUT_FILE="out/${OUTPUT_NAME}.mp4"
+            npx remotion render src/index.ts "$COMPOSITION" "$OUTPUT_FILE" \
+              --codec=h264 \
+              --pixel-format=yuv420p \
+              --gl=swangle
+          else
+            echo "::error::Unsupported mode: $MODE (expected 'mp4' or 'overlay')"
+            exit 1
+          fi
+
+          echo "output_file=$OUTPUT_FILE" >> "$GITHUB_OUTPUT"
+          ls -lh "$OUTPUT_FILE"
+
+      - name: Upload rendered video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.output_name }}-${{ inputs.mode }}
+          path: ${{ steps.render.outputs.output_file }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Check Google Drive export secret
+        id: gdrive_check
+        env:
+          GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
+        run: |
+          if [ -n "$GDRIVE_RCLONE_CONFIG" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "GDRIVE_RCLONE_CONFIG not set; skipping Google Drive export."
+          fi
+
+      - name: Export rendered file to Google Drive via rclone
+        if: steps.gdrive_check.outputs.enabled == 'true'
+        env:
+          GDRIVE_RCLONE_CONFIG: ${{ secrets.GDRIVE_RCLONE_CONFIG }}
+          GDRIVE_FOLDER_ID: '1Av4hum2R8elR1Zf2YPdeAz7YHiHEphqx'
+          OUTPUT_FILE: ${{ steps.render.outputs.output_file }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq rclone
+          RCLONE_CFG=$(mktemp)
+          trap 'rm -f "$RCLONE_CFG"' EXIT
+          printf '%s' "$GDRIVE_RCLONE_CONFIG" > "$RCLONE_CFG"
+          REMOTE=$(rclone --config "$RCLONE_CFG" listremotes | head -n1 | tr -d '\r')
+          if [ -z "$REMOTE" ]; then
+            echo "::error::No remote found in GDRIVE_RCLONE_CONFIG"
+            exit 1
+          fi
+          rclone --config "$RCLONE_CFG" copy "$OUTPUT_FILE" "${REMOTE}" \
+            --drive-root-folder-id "$GDRIVE_FOLDER_ID" \
+            --stats-one-line \
+            --stats=10s
