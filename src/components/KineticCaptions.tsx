@@ -7,7 +7,7 @@ import {
   selectSubtitleCues,
   type SubtitleCue,
 } from './subtitles';
-import { BODY_FONT, STYLE_TOKENS } from './tokens';
+import { BODY_FONT, LUMINOUS_TOKENS, STYLE_TOKENS } from './tokens';
 
 export interface CaptionWord {
   text: string;
@@ -35,6 +35,8 @@ export interface KineticCaptionsProps {
   textColor?: string;
   backdropColor?: string;
   showBackdrop?: boolean;
+  /** Visual surface theme matching dark or luminous-editorial compositions. */
+  theme?: 'dark' | 'luminous';
   /**
    * Extra offset above SAFE_ZONES.bottom.
    * Defaults to 68px so captions sit cleanly above ChapterProgressBar (bottomOffset: 8px).
@@ -57,16 +59,23 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
   startFrame = 0,
   framesPerWord = 6,
   accentWords = [],
-  accentColor = STYLE_TOKENS.secondary,
-  textColor = STYLE_TOKENS.textPrimary,
-  backdropColor = 'rgba(10, 14, 24, 0.84)',
+  accentColor,
+  textColor,
+  backdropColor,
   showBackdrop = true,
+  theme = 'dark',
   bottomOffset = 68,
   fontSize = 44,
   exitFrames = 14,
 }) => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
+
+  const isLight = theme === 'luminous';
+  const resolvedAccent = accentColor ?? (isLight ? LUMINOUS_TOKENS.teal : STYLE_TOKENS.secondary);
+  const resolvedText = textColor ?? (isLight ? LUMINOUS_TOKENS.textPrimary : STYLE_TOKENS.textPrimary);
+  const resolvedBackdrop =
+    backdropColor ?? (isLight ? 'rgba(255, 255, 255, 0.90)' : 'rgba(10, 14, 24, 0.84)');
 
   const resolvedWords: CaptionWord[] = (() => {
     if (words && words.length > 0) return words;
@@ -103,7 +112,7 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
     exitFrames,
   });
 
-  const containerY = interpolate(containerProgress, [0, 1], [18, 0]);
+  const containerY = interpolate(containerProgress, [0, 1], [16, 0]);
 
   return (
     <div
@@ -125,12 +134,20 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           alignItems: 'center',
-          gap: '6px 4px',
-          padding: showBackdrop ? '16px 24px' : 0,
-          borderRadius: 24,
-          backgroundColor: showBackdrop ? backdropColor : 'transparent',
-          border: showBackdrop ? '1px solid rgba(255, 255, 255, 0.14)' : 'none',
-          boxShadow: showBackdrop ? '0 16px 42px rgba(0, 0, 0, 0.4)' : 'none',
+          gap: '5px 4px',
+          padding: showBackdrop ? '15px 22px' : 0,
+          borderRadius: 22,
+          backgroundColor: showBackdrop ? resolvedBackdrop : 'transparent',
+          border: showBackdrop
+            ? isLight
+              ? `1px solid ${LUMINOUS_TOKENS.border}`
+              : '1px solid rgba(255, 255, 255, 0.14)'
+            : 'none',
+          boxShadow: showBackdrop
+            ? isLight
+              ? LUMINOUS_TOKENS.shadowSoft
+              : '0 16px 42px rgba(0, 0, 0, 0.4)'
+            : 'none',
           fontFamily: BODY_FONT,
           maxWidth: '100%',
         }}
@@ -149,9 +166,9 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
           const isActive = frame >= word.startFrame && frame < nextStart;
           const isSpoken = frame >= word.startFrame;
           const scale =
-            interpolate(reveal, [0, 1], [0.95, 1]) + (isActive ? 0.03 : 0);
+            interpolate(reveal, [0, 1], [0.96, 1]) + (isActive ? 0.025 : 0);
 
-          const translateY = interpolate(reveal, [0, 1], [8, 0]);
+          const translateY = interpolate(reveal, [0, 1], [6, 0]);
           const opacity = interpolate(reveal, [0, 0.5, 1], [0, 1, 1], {
             easing: EASING.outCubic,
           });
@@ -166,23 +183,31 @@ export const KineticCaptions: React.FC<KineticCaptionsProps> = ({
                 lineHeight: 1.2,
                 letterSpacing: '-0.015em',
                 color: word.accent
-                  ? accentColor
+                  ? resolvedAccent
                   : isActive
-                    ? '#FFFFFF'
-                    : textColor,
+                    ? isLight
+                      ? LUMINOUS_TOKENS.textPrimary
+                      : '#FFFFFF'
+                    : resolvedText,
                 opacity: !isSpoken
-                  ? 0.28
+                  ? isLight
+                    ? 0.34
+                    : 0.28
                   : isActive || word.accent
                     ? opacity
                     : opacity * 0.88,
                 transform: `translateY(${translateY}px) scale(${scale})`,
-                textShadow: '0 2px 12px rgba(0, 0, 0, 0.55)',
+                textShadow: isLight ? 'none' : '0 2px 12px rgba(0, 0, 0, 0.55)',
                 padding: '2px 7px',
                 borderRadius: 10,
                 backgroundColor: isActive
-                  ? word.accent
-                    ? 'rgba(250, 204, 21, 0.16)'
-                    : 'rgba(56, 189, 248, 0.18)'
+                  ? isLight
+                    ? word.accent
+                      ? 'rgba(31, 138, 140, 0.14)'
+                      : 'rgba(79, 93, 158, 0.12)'
+                    : word.accent
+                      ? 'rgba(250, 204, 21, 0.16)'
+                      : 'rgba(56, 189, 248, 0.18)'
                   : 'transparent',
               }}
             >

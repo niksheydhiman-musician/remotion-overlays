@@ -9,9 +9,11 @@ export { SafeArea, type SafeAreaProps } from './SafeArea';
 
 export {
   STYLE_TOKENS,
+  LUMINOUS_TOKENS,
   DISPLAY_FONT,
   BODY_FONT,
   type AccentTint,
+  type LuminousTint,
 } from './tokens';
 
 export {
@@ -24,10 +26,12 @@ export {
 
 export {
   EditorialCanvas,
+  LuminousCanvas,
   EditorialCornerMarks,
   ChapterHeader,
   ChapterProgressBar,
   type EditorialCanvasProps,
+  type LuminousCanvasProps,
   type EditorialCornerMarksProps,
   type ChapterHeaderProps,
   type ChapterSegment,

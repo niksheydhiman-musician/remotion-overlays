@@ -17,6 +17,7 @@ references/*.webm
 # Drive-synced media (pulled into public/ at render time via rclone)
 public/audio/*.mp3
 !public/audio/claudescanninglaptop.mp3
+!public/audio/researchnepaya.mp3
 public/audio/*.wav
 public/video/*.mp4
 public/video/*.mov

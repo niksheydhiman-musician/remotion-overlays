@@ -66,6 +66,7 @@ Vertical stack inside `SafeArea` (`y = 180..1580`):
 
 ## Color & Typography Tokens (`src/components/tokens.ts`)
 
+### Dark Editorial (default `STYLE_TOKENS`)
 - **Background:** `#070B14`
 - **Surface Dark:** `rgba(12, 16, 26, 0.86)` with `1px solid rgba(255, 255, 255, 0.14)` border
 - **Primary Accent:** `#38BDF8` (electric sky)
@@ -74,6 +75,20 @@ Vertical stack inside `SafeArea` (`y = 180..1580`):
 - **Emerald Accent:** `#34D399` (safe scope / permission boundary)
 - **Text Primary:** `#F8FAFC`
 - **Text Muted:** `#CBD5E1`
+
+### Luminous-Editorial (`LUMINOUS_TOKENS` — bright, balanced, low-glare)
+- **Background:** Soft warm-ivory gradient `#F4F2EC` → `#EAE6DC` with gentle ambient washes and faint drafting gridlines (no pitch-black void)
+- **Card Surface:** `rgba(255, 255, 255, 0.90)` with `1px solid rgba(30, 36, 48, 0.09)` hairline and soft shadow `0 18px 44px rgba(30, 36, 48, 0.08)`
+- **Dark Accent Card (selective hierarchy only):** `#1E2430` (soft muted slate)
+- **Muted Teal:** `#1F8A8C`
+- **Soft Indigo:** `#4F5D9E`
+- **Warm Coral:** `#D96B52`
+- **Warm Amber:** `#C88A2E`
+- **Sage:** `#4A8B6F`
+- **Text Primary:** `#1E2430` (soft charcoal — crisp without pure-black glare)
+- **Text Muted:** `#525C6E`
+
+### Typography
 - **Display Font:** `Space Grotesk` via `@remotion/google-fonts`
 - **Body / Subtitle Font:** `Inter` via `@remotion/google-fonts`
 

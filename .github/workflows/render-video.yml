@@ -4,15 +4,15 @@ on:
   workflow_dispatch:
     inputs:
       composition:
-        description: 'Remotion composition ID (e.g. ClaudeScanningLaptops, OverlayShowcase, LowerThirdOverlay, CalloutOverlay, KineticCaptionsOverlay, FullCompositeDemo)'
+        description: 'Remotion composition ID (e.g. ResearchNepaya, ClaudeScanningLaptops, OverlayShowcase, LowerThirdOverlay, CalloutOverlay, KineticCaptionsOverlay, FullCompositeDemo)'
         required: true
         type: string
-        default: 'ClaudeScanningLaptops'
+        default: 'ResearchNepaya'
       output_name:
         description: 'Output filename without extension'
         required: true
         type: string
-        default: 'claude-scanning-laptops'
+        default: 'research-nepaya'
       mode:
         description: 'Render mode: mp4 (full composite) or overlay (transparent .webm alpha-channel)'
         required: true
@@ -22,10 +22,10 @@ on:
           - overlay
         default: mp4
       audio_file:
-        description: 'Optional voiceover filename inside public/audio/ (defaults to claudescanninglaptop.mp3; auto-detects if missing)'
+        description: 'Optional voiceover filename inside public/audio/ (defaults to researchnepaya.mp3; case-insensitive lookup with auto-detect fallback)'
         required: false
         type: string
-        default: 'claudescanninglaptop.mp3'
+        default: 'researchnepaya.mp3'
 
 permissions:
   contents: read
@@ -127,13 +127,18 @@ jobs:
           PROPS_FILE=$(mktemp --suffix=.json)
           trap 'rm -f "$PROPS_FILE"' EXIT
 
-          # Resolve voiceover file: requested input -> default claudescanninglaptop.mp3 -> first file in public/audio/
+          # Resolve voiceover file (case-insensitive): requested input -> researchnepaya.mp3 -> claudescanninglaptop.mp3 -> first file in public/audio/
           RESOLVED_AUDIO=""
-          if [ -n "$AUDIO_FILE_INPUT" ] && [ -f "public/audio/${AUDIO_FILE_INPUT}" ]; then
-            RESOLVED_AUDIO="public/audio/${AUDIO_FILE_INPUT}"
-          elif [ -f "public/audio/claudescanninglaptop.mp3" ]; then
-            RESOLVED_AUDIO="public/audio/claudescanninglaptop.mp3"
-          else
+          if [ -n "$AUDIO_FILE_INPUT" ]; then
+            RESOLVED_AUDIO=$(find public/audio -maxdepth 1 -type f -iname "$AUDIO_FILE_INPUT" | sort | head -n1 || true)
+          fi
+          if [ -z "$RESOLVED_AUDIO" ] && [ "$COMPOSITION" = "ResearchNepaya" ]; then
+            RESOLVED_AUDIO=$(find public/audio -maxdepth 1 -type f -iname "researchnepaya.mp3" | sort | head -n1 || true)
+          fi
+          if [ -z "$RESOLVED_AUDIO" ] && [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
+            RESOLVED_AUDIO=$(find public/audio -maxdepth 1 -type f -iname "claudescanninglaptop.mp3" | sort | head -n1 || true)
+          fi
+          if [ -z "$RESOLVED_AUDIO" ]; then
             RESOLVED_AUDIO=$(find public/audio -maxdepth 1 -type f \( -iname "*.mp3" -o -iname "*.wav" \) | sort | head -n1 || true)
           fi
 
@@ -156,8 +161,8 @@ jobs:
               }));
             " "$DURATION_FRAMES" "$AUDIO_BASENAME" > "$PROPS_FILE"
           else
-            if [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
-              echo "::error::No voiceover file found in public/audio/ (expected claudescanninglaptop.mp3)"
+            if [ "$COMPOSITION" = "ResearchNepaya" ] || [ "$COMPOSITION" = "ClaudeScanningLaptops" ]; then
+              echo "::error::No voiceover file found in public/audio/ for $COMPOSITION"
               exit 1
             fi
             echo "No audio file found in public/audio/; rendering with hasAudio=false."

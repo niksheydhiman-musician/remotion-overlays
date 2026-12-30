@@ -12,10 +12,40 @@ import {
   DEFAULT_CLAUDE_DURATION_FRAMES,
   type ClaudeScanningLaptopsProps,
 } from './compositions/ClaudeScanningLaptops';
+import {
+  ResearchNepaya,
+  DEFAULT_RESEARCH_AUDIO_FILE,
+  DEFAULT_RESEARCH_DURATION_FRAMES,
+  type ResearchNepayaProps,
+} from './compositions/ResearchNepaya';
 
 export const RemotionRoot: React.FC = () => {
   return (
     <>
+      <Composition
+        id="ResearchNepaya"
+        component={ResearchNepaya}
+        durationInFrames={DEFAULT_RESEARCH_DURATION_FRAMES}
+        fps={VIDEO_CONFIG.fps}
+        width={VIDEO_CONFIG.width}
+        height={VIDEO_CONFIG.height}
+        defaultProps={{
+          audioFile: DEFAULT_RESEARCH_AUDIO_FILE,
+          hasAudio: true,
+        }}
+        calculateMetadata={({ props }) => {
+          const typed = props as ResearchNepayaProps;
+          return {
+            durationInFrames:
+              typeof typed.durationInFrames === 'number' &&
+              Number.isFinite(typed.durationInFrames) &&
+              typed.durationInFrames > 0
+                ? Math.round(typed.durationInFrames)
+                : DEFAULT_RESEARCH_DURATION_FRAMES,
+          };
+        }}
+      />
+
       <Composition
         id="ClaudeScanningLaptops"
         component={ClaudeScanningLaptops}
