@@ -6,7 +6,7 @@ Lightweight Remotion setup for rendering vertical motion-graphic overlays and an
 
 | Composition ID | Duration | Background | Description |
 | --- | --- | --- | --- |
-| `ResearchNepaya` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Luminous Ivory | Bright, balanced luminous-editorial explainer synced to `public/audio/researchnepaya.mp3` (2302f incl. +20f tail hold): Hook, Story, Flip Pivot, Northeastern 17,260 study, Consumer Reports 2,230 radial hub, dual-phone Wi-Fi diagram, 3 exact settings paths, & Share CTA |
+| `ResearchNepaya` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Luminous Ivory | Fast-cut 20-shot luminous-editorial reel synced to `public/audio/researchnepaya.mp3` (2302f incl. +20f tail hold): bespoke micro-scenes, 1.03×→1.08× drift, 10f crossfades, & per-shot Hinglish cues |
 | `ClaudeScanningLaptops` | `Math.ceil(dur * 30) + 20` (`ffprobe`) | Opaque | 5-beat miniature 3D diorama synced to `public/audio/claudescanninglaptop.mp3` (1037f incl. +20f tail pad): `01 / THE CLAIM`, `02 / THE THREAD`, `03 / PROOF CHECK`, `04 / ACCESS SCOPE`, and `05 / YOUR TAKE` (`Comments mein batao`) |
 | `OverlayShowcase` | 5s (150f) | Transparent | `Badge3D`, `CalloutArrow`, and `KineticCaptions` combined |
 | `LowerThirdOverlay` | 4s (120f) | Transparent | Glassmorphic lower-third with Lucide icon & staggered spring reveal |

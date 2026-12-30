@@ -1,136 +1,161 @@
 import React from 'react';
-import { interpolate, useCurrentFrame, useVideoConfig } from 'remotion';
 import {
+  AbsoluteFill,
+  Easing,
+  interpolate,
+  useCurrentFrame,
+  useVideoConfig,
+} from 'remotion';
+import {
+  BODY_FONT,
+  KineticCaptions,
   LUMINOUS_TOKENS,
-  springProgress,
+  LuminousCanvas,
+  SafeArea,
+  type LuminousTint,
   type SubtitleCue,
   type SubtitleLanguageProps,
 } from '../../components';
 
 export const DEFAULT_RESEARCH_AUDIO_FILE = 'researchnepaya.mp3';
 
-/** Measured duration of public/audio/researchnepaya.mp3 (76.042438s @ 30fps + 20f tail pad). */
+/** Measured duration of public/audio/researchnepaya.mp3 (76.042438s @ 30fps + 20f tail hold). */
 export const DEFAULT_RESEARCH_DURATION_FRAMES = Math.ceil(76.042438 * 30) + 20;
 
-export type ResearchBeatKey =
-  | 'hook'
-  | 'story'
-  | 'pivot'
-  | 'apps'
-  | 'brokers'
-  | 'wifi'
-  | 'settings'
-  | 'cta';
+/** Crisp bespoke easing curves tuned for fast-cut short-form beats. */
+export const SHOT_EASE = {
+  punch: Easing.bezier(0.19, 1, 0.22, 1),
+  snap: Easing.bezier(0.2, 0.9, 0.25, 1),
+  glide: Easing.bezier(0.4, 0, 0.2, 1),
+  back: Easing.bezier(0.34, 1.48, 0.64, 1),
+} as const;
+
+export type ResearchShotKey =
+  | 'shot01'
+  | 'shot02'
+  | 'shot03'
+  | 'shot04'
+  | 'shot05'
+  | 'shot06'
+  | 'shot07'
+  | 'shot08'
+  | 'shot09'
+  | 'shot10'
+  | 'shot11'
+  | 'shot12'
+  | 'shot13'
+  | 'shot14'
+  | 'shot15'
+  | 'shot16'
+  | 'shot17'
+  | 'shot18'
+  | 'shot19'
+  | 'shot20';
 
 /**
- * Prop-driven Hinglish cue defaults synced to each segment of `researchnepaya.mp3`:
- * - 0–3s: Hook
- * - 3–10s: Story
- * - 10–15s: Pivot
- * - 15–65s+: Payoff sub-beats (apps, brokers, wifi, settings)
- * - Last 3s: CTA
+ * Nominal proportional durations (seconds) matching the 20-shot fast-cut shot list.
+ * Scaled proportionally to the exact ffprobe length of `researchnepaya.mp3`.
+ * Shot 20 stays locked to the final ~3s + 20f tail hold.
  */
-export const DEFAULT_RESEARCH_HINGLISH_CUES: Record<ResearchBeatKey, SubtitleCue[]> = {
-  hook: [
-    {
-      text: '17,000+ apps check kiye — 0 mic spies mile',
-      startSec: 0.15,
-      endSec: 2.75,
-      accentWords: ['17000', '0', 'mic', 'spies'],
-    },
+export const SHOT_WEIGHTS: Record<Exclude<ResearchShotKey, 'shot20'>, number> = {
+  shot01: 1.5, // Hook A: 17,000+ APPS
+  shot02: 1.5, // Hook B: 0 MIC SPIES
+  shot03: 3.0, // Story A: Friends chat Shoes
+  shot04: 3.0, // Story B: IG Shoes Ad
+  shot05: 1.5, // Story C: Phone sun raha hai?
+  shot06: 3.0, // Pivot: NO MIC NEEDED
+  shot07: 3.0, // Study Intro: NORTHEASTERN • 2018
+  shot08: 3.0, // Audio: 0 found vs Screen Activity
+  shot09: 3.0, // Signal 1: Search
+  shot10: 2.5, // Signal 2: Location
+  shot11: 2.5, // Signal 3: Purchases
+  shot12: 2.5, // Signal 4: Dwell Time
+  shot13: 4.0, // Consumer Reports: 2,230 -> Facebook
+  shot14: 4.0, // Shared Wi-Fi
+  shot15: 4.0, // Cross-Ad Flow
+  shot16: 4.0, // Setting 1: iPhone
+  shot17: 4.0, // Setting 2: Android
+  shot18: 5.0, // Setting 3: Instagram
+  shot19: 3.0, // Reality Check: kam hogi
+};
+
+/**
+ * Per-shot Hinglish captions updated on every cut so subtitles stay locked to the spoken beat.
+ */
+export const DEFAULT_SHOT_HINGLISH_CUES: Record<ResearchShotKey, SubtitleCue[]> = {
+  shot01: [
+    { text: '17,000+ apps test kiye gaye', weight: 1, accentWords: ['17000', 'apps'] },
   ],
-  story: [
-    {
-      text: 'Aapne shoes ki baat ki aur turant Instagram pe ad aa gaya',
-      startSec: 0.25,
-      endSec: 3.6,
-      accentWords: ['shoes', 'Instagram', 'ad'],
-    },
-    {
-      text: 'Lagta hai phone sun raha hai — ittefaq ya tracking?',
-      startSec: 3.7,
-      endSec: 6.7,
-      accentWords: ['phone', 'sun', 'tracking'],
-    },
+  shot02: [
+    { text: 'Result? Zero mic spies!', weight: 1, accentWords: ['Zero', 'mic', 'spies'] },
   ],
-  pivot: [
-    {
-      text: 'Sach ye hai: ads ke liye mic ki zaroorat hi nahi',
-      startSec: 0.2,
-      endSec: 4.5,
-      accentWords: ['mic', 'zaroorat', 'nahi'],
-    },
+  shot03: [
+    { text: 'Bas doston se shoes ki baat ki…', weight: 1, accentWords: ['shoes', 'baat'] },
   ],
-  apps: [
+  shot04: [
+    { text: 'Aur turant IG pe wahi shoe ad!', weight: 1, accentWords: ['IG', 'shoe', 'ad'] },
+  ],
+  shot05: [
+    { text: 'Lagta hai phone sun raha hai?', weight: 1, accentWords: ['phone', 'sun'] },
+  ],
+  shot06: [
+    { text: 'Sach ye hai — NO mic needed', weight: 1, accentWords: ['NO', 'mic', 'needed'] },
+  ],
+  shot07: [
+    { text: 'Northeastern 2018: 17,260 Android apps', weight: 1, accentWords: ['Northeastern', '2018', '17260'] },
+  ],
+  shot08: [
+    { text: 'Audio 0 mila — par screen activity gayi', weight: 1, accentWords: ['Audio', '0', 'screen', 'activity'] },
+  ],
+  shot09: [
+    { text: 'Signal 1: aap kya search karte ho', weight: 1, accentWords: ['Signal', '1', 'search'] },
+  ],
+  shot10: [
+    { text: 'Signal 2: aapki exact location history', weight: 1, accentWords: ['Signal', '2', 'location'] },
+  ],
+  shot11: [
+    { text: 'Signal 3: online purchases & orders', weight: 1, accentWords: ['Signal', '3', 'purchases'] },
+  ],
+  shot12: [
+    { text: 'Signal 4: kahan scroll rok ke dekhte ho', weight: 1, accentWords: ['Signal', '4', 'scroll'] },
+  ],
+  shot13: [
+    { text: '2,230 companies data Facebook tak bhejti hain', weight: 1, accentWords: ['2230', 'companies', 'Facebook'] },
+  ],
+  shot14: [
+    { text: 'Same Wi-Fi pe do phones link ho jaate hain', weight: 1, accentWords: ['Same', 'WiFi', 'link'] },
+  ],
+  shot15: [
+    { text: 'Dost search kare, shoe ad aapko dikhe', weight: 1, accentWords: ['Dost', 'search', 'shoe', 'ad'] },
+  ],
+  shot16: [
+    { text: 'iPhone: Tracking requests OFF kar do', weight: 1, accentWords: ['iPhone', 'OFF'] },
+  ],
+  shot17: [
+    { text: 'Android: Ads settings → Delete Advertising ID', weight: 1, accentWords: ['Android', 'Delete', 'ID'] },
+  ],
+  shot18: [
+    { text: 'IG: Off-Meta activity clear kar do', weight: 1, accentWords: ['IG', 'OffMeta', 'clear'] },
+  ],
+  shot19: [
+    { text: 'Tracking band nahi hogi, kam hogi', weight: 1, accentWords: ['band', 'nahi', 'kam'] },
+  ],
+  shot20: [
     {
-      text: 'Northeastern 2018 study ne 17,260 Android apps test kiye',
+      text: 'Us dost ko bhejo jo kehta hai "phone sun raha hai"',
       weight: 1,
-      accentWords: ['Northeastern', '2018', '17260', 'Android'],
-    },
-    {
-      text: 'Kisi ne chupke audio nahi bheja — par screen activity capture hui',
-      weight: 1.05,
-      accentWords: ['audio', 'screen', 'activity'],
-    },
-  ],
-  brokers: [
-    {
-      text: 'Consumer Reports: 2,230 companies aapka data track karti hain',
-      weight: 1,
-      accentWords: ['Consumer', 'Reports', '2230', 'companies'],
-    },
-    {
-      text: 'Search, location, purchases aur dwell time se profile banti hai',
-      weight: 1,
-      accentWords: ['Search', 'location', 'purchases', 'dwell'],
-    },
-  ],
-  wifi: [
-    {
-      text: 'Do phones ek hi Wi-Fi pe ho toh same IP se link ho jaate hain',
-      weight: 1,
-      accentWords: ['Do', 'phones', 'WiFi', 'IP'],
-    },
-    {
-      text: 'Ek ne shoes search kiya, doosre ko bhi wahi ad dikh sakta hai',
-      weight: 1.05,
-      accentWords: ['shoes', 'search', 'ad'],
-    },
-  ],
-  settings: [
-    {
-      text: 'Ye 3 settings abhi badlo: iPhone, Android aur Instagram',
-      weight: 0.9,
-      accentWords: ['3', 'settings', 'iPhone', 'Android', 'Instagram'],
-    },
-    {
-      text: 'Tracking poori band nahi hogi, par kaafi kam ho jayegi',
-      weight: 1,
-      accentWords: ['band', 'nahi', 'kam'],
-    },
-  ],
-  cta: [
-    {
-      text: 'Ye reel apne doston ko share karo jo kehte hain phone sun raha hai',
-      startSec: 0.1,
-      endSec: 2.95,
-      accentWords: ['share', 'doston', 'phone'],
+      accentWords: ['dost', 'bhejo', 'phone'],
     },
   ],
 };
 
 export interface ResearchTimingMap {
-  /** Override fixed opening/closing beat lengths in seconds. */
-  hookSeconds?: number;
-  storySeconds?: number;
-  pivotSeconds?: number;
+  /** Override CTA final duration in seconds (default 3.0s + 20f tail pad). */
   ctaSeconds?: number;
-  /** Proportional weights for the 4 payoff sub-beats [apps, brokers, wifi, settings]. */
-  payoffWeights?: [number, number, number, number];
-  /** Prop-driven Hinglish cues per beat (supports startSec/endSec or weight). */
-  hinglishCues?: Partial<Record<ResearchBeatKey, SubtitleCue[]>>;
-  /** Optional legacy fallback only when Devanagari cues are explicitly supplied. */
-  devanagariCues?: Partial<Record<ResearchBeatKey, SubtitleCue[]>>;
+  /** Optional custom per-shot Hinglish cues keyed by `shot01`..`shot20`. */
+  hinglishCues?: Partial<Record<ResearchShotKey, SubtitleCue[]>>;
+  /** Optional legacy Devanagari fallback keyed by shot. */
+  devanagariCues?: Partial<Record<ResearchShotKey, SubtitleCue[]>>;
 }
 
 export interface ResearchNepayaProps extends SubtitleLanguageProps {
@@ -140,63 +165,179 @@ export interface ResearchNepayaProps extends SubtitleLanguageProps {
   audioFile?: string;
   /** Disabled automatically only if no audio file is available during a dry run. */
   hasAudio?: boolean;
-  /** Optional beat timings & Hinglish subtitle cue overrides. */
+  /** Optional per-shot cue overrides or CTA tail tuning. */
   timingMap?: ResearchTimingMap;
 }
 
-export const LightCard: React.FC<{
+export interface ShotCuesProp {
+  hinglishCues?: SubtitleCue[];
+  devanagariCues?: SubtitleCue[];
+}
+
+export interface ShotFrameProps {
+  shotNumber: number;
+  tag: string;
+  tint: LuminousTint;
+  accentColor: string;
+  hinglishCues?: SubtitleCue[];
+  devanagariCues?: SubtitleCue[];
+  /** Alternates subtle camera drift vector so every cut feels fresh. */
+  driftDir?: 'in-left' | 'in-right' | 'out-up' | 'in-up';
   children: React.ReactNode;
-  delay?: number;
-  dark?: boolean;
-  accentBorder?: string;
-  padding?: string;
-  radius?: number;
-  style?: React.CSSProperties;
-}> = ({
+}
+
+/**
+ * Shared fast-cut micro-scene shell:
+ * - Luminous warm-ivory canvas with parallax wash
+ * - Continuous 1.03x -> 1.08x camera drift + crisp punch-in settle
+ * - Compact shot pill (`01/20 • HOOK`) tucked inside top SafeArea
+ * - Centered visual stage clear of Hinglish subtitles and bottom progress bar
+ */
+export const ShotFrame: React.FC<ShotFrameProps> = ({
+  shotNumber,
+  tag,
+  tint,
+  accentColor,
+  hinglishCues,
+  devanagariCues,
+  driftDir = 'in-left',
   children,
-  delay = 6,
-  dark = false,
-  accentBorder,
-  padding = '28px 30px',
-  radius = 28,
-  style,
 }) => {
   const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const enter = springProgress(frame, fps, { delay, preset: 'gentle' });
+  const { durationInFrames } = useVideoConfig();
+
+  const punch = interpolate(frame, [0, 10], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: SHOT_EASE.punch,
+  });
+
+  const driftProgress = interpolate(frame, [0, Math.max(1, durationInFrames)], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: SHOT_EASE.glide,
+  });
+
+  const zoom =
+    driftDir === 'out-up'
+      ? interpolate(driftProgress, [0, 1], [1.08, 1.03])
+      : interpolate(driftProgress, [0, 1], [1.03, 1.08]);
+
+  const tx =
+    driftDir === 'in-left'
+      ? interpolate(driftProgress, [0, 1], [8, -10])
+      : driftDir === 'in-right'
+        ? interpolate(driftProgress, [0, 1], [-8, 10])
+        : 0;
+
+  const ty =
+    driftDir === 'out-up'
+      ? interpolate(driftProgress, [0, 1], [10, -8])
+      : interpolate(driftProgress, [0, 1], [6, -6]);
+
+  const entryScale = interpolate(punch, [0, 1], [0.96, 1]);
+  const numLabel = String(shotNumber).padStart(2, '0');
 
   return (
-    <div
-      style={{
-        padding,
-        borderRadius: radius,
-        backgroundColor: dark ? LUMINOUS_TOKENS.slateCard : LUMINOUS_TOKENS.surface,
-        border: `1.5px solid ${accentBorder ?? (dark ? 'rgba(255,255,255,0.10)' : LUMINOUS_TOKENS.border)}`,
-        boxShadow: dark ? '0 22px 54px rgba(30, 36, 48, 0.20)' : LUMINOUS_TOKENS.shadow,
-        opacity: enter,
-        transform: `translateY(${interpolate(enter, [0, 1], [18, 0])}px) scale(${interpolate(enter, [0, 1], [0.97, 1])})`,
-        boxSizing: 'border-box',
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  );
-};
+    <AbsoluteFill style={{ overflow: 'hidden' }}>
+      <LuminousCanvas tint={tint} phase={shotNumber * 37} />
 
-export const DriftWrapper: React.FC<{
-  children: React.ReactNode;
-  amplitudeX?: number;
-  amplitudeY?: number;
-  phase?: number;
-}> = ({ children, amplitudeX = 6, amplitudeY = 8, phase = 0 }) => {
-  const frame = useCurrentFrame();
-  const x = Math.sin((frame + phase) / 70) * amplitudeX;
-  const y = Math.cos((frame + phase) / 88) * amplitudeY;
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          transform: `translate(${tx}px, ${ty}px) scale(${zoom * entryScale})`,
+          transformOrigin: 'center center',
+        }}
+      >
+        <SafeArea>
+          <div
+            style={{
+              height: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'flex-start',
+              paddingTop: 18,
+              paddingBottom: 235,
+              boxSizing: 'border-box',
+            }}
+          >
+            {/* Compact numbered shot tag */}
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '7px 18px',
+                borderRadius: 999,
+                backgroundColor: LUMINOUS_TOKENS.surface,
+                border: `1.5px solid ${accentColor}55`,
+                boxShadow: LUMINOUS_TOKENS.shadowSoft,
+                marginBottom: 16,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: BODY_FONT,
+                  fontSize: 18,
+                  fontWeight: 800,
+                  letterSpacing: '0.08em',
+                  color: accentColor,
+                }}
+              >
+                {numLabel}/20
+              </span>
+              <span
+                style={{
+                  width: 4,
+                  height: 4,
+                  borderRadius: 999,
+                  backgroundColor: LUMINOUS_TOKENS.textSubtle,
+                }}
+              />
+              <span
+                style={{
+                  fontFamily: BODY_FONT,
+                  fontSize: 18,
+                  fontWeight: 800,
+                  letterSpacing: '0.09em',
+                  textTransform: 'uppercase',
+                  color: LUMINOUS_TOKENS.textPrimary,
+                }}
+              >
+                {tag}
+              </span>
+            </div>
 
-  return (
-    <div style={{ transform: `translate(${x}px, ${y}px)`, width: '100%' }}>
-      {children}
-    </div>
+            {/* Dedicated single-focus shot stage */}
+            <div
+              style={{
+                flex: 1,
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+              }}
+            >
+              {children}
+            </div>
+          </div>
+        </SafeArea>
+      </div>
+
+      <KineticCaptions
+        theme="luminous"
+        hinglishCues={hinglishCues}
+        devanagariCues={devanagariCues}
+        accentColor={accentColor}
+        fontSize={42}
+        bottomOffset={76}
+        startFrame={2}
+        exitFrames={8}
+      />
+    </AbsoluteFill>
   );
 };

@@ -61,7 +61,11 @@ Vertical stack inside `SafeArea` (`y = 180..1580`):
   - `smooth`: balanced settle for lower-thirds and secondary panels
   - `snappy`: crisp pop-in for compact badges or pills (overlays)
   - `bouncy`: playful overshoot (use sparingly on standalone overlays)
-- **Crossfade overlap:** `24` frames (`0.8 s` at 30fps) between story chapters.
+- **Crossfade overlap:** `24` frames (`0.8 s` at 30fps) between slow editorial chapters; `10` frames (`0.33 s`) between fast-cut micro-scenes.
+- **Fast-cut retention pacing (default for short-form reels):**
+  - Keep every `TransitionSeries.Sequence` to **~1.5–3.0 s** (with a clean end hold past the audio tail).
+  - Never stack 3+ points on a single screen — give every signal, setting, and story beat its own dedicated micro-scene.
+  - Pair every cut with bespoke motion: spring punch-ins, subtle **`1.03× → 1.08×` continuous camera drift**, custom Bezier path reveals, and micro-parallax (no static slideshows, no harsh wipes, no `Badge3D` squashing).
 - **Audio tail pad:** Always leave `+20` frames after audio end so closing speech and fade-outs never clip.
 
 ## Color & Typography Tokens (`src/components/tokens.ts`)
